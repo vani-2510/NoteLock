@@ -1,0 +1,50 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String       @id @default(cuid())
+  email                String       @unique
+  hashedAuthKey        String       // Used for authentication, never the actual master password
+  mfaSecret            String?      // Encrypted TOTP secret
+  mfaEnabled           Boolean      @default(false)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  vaultItems           VaultItem[]
+  secureNotes          SecureNote[]
+}
+
+model VaultItem {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encryptedData    String   // The actual vault info (username, password, url) encrypted
+  iv               String   // Initialization Vector for AES
+  salt             String   // Salt used for deriving the key for this specific item (optional, depending on architecture)
+  category         String   @default("Login") // e.g., Login, Credit Card, Identity
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model SecureNote {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String   // Encrypted or plaintext title
+  encryptedData    String   // The actual note content encrypted
+  iv               String   // Initialization Vector
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+}
